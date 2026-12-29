@@ -18,7 +18,7 @@ module PracticalEpiBayes
 # and a user who wants a bespoke kernel still writes one by hand exactly as they
 # would without this package.
 
-using Random: AbstractRNG
+using Random: Random, AbstractRNG
 using Distributions: Distributions
 using PracticalBayes: PracticalBayes, AbstractGibbsKernel, gibbs_step, ModelConditional
 using EpidemicTrajectories: EpidemicTrajectories
@@ -30,6 +30,7 @@ include("trajectory.jl")
 include("conjugate.jl")
 include("stepsize.jl")
 include("latent.jl")
+include("structure.jl")
 
 # The trajectory block + iFFBS kernel
 export TrajectoryLatent, iffbs_kernel, ParamSelector

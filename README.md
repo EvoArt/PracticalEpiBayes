@@ -17,3 +17,11 @@ AbstractGibbsKernel` + conjugate-Gibbs kernels, so wiring an EpidemicTrajectorie
 model into a PracticalBayes `@model` is a couple of lines rather than the
 hand-written boilerplate currently shown in
 `EpidemicTrajectories/examples/cattle_ecoli_iffbs.jl`.
+
+## Drawing a model
+
+With [StateDiagramsSVG.jl](https://github.com/EvoArt/StateDiagramsSVG.jl) loaded,
+`visualize_model(model)` draws the epidemic behind a model, with the parameters each
+rate and the observation model read, and their priors. The epidemic data must be one of
+the model's arguments. `visualize_model(model; parts = false)` draws the variables of the
+model instead.

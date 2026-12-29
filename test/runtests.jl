@@ -431,3 +431,4 @@ end
 end
 
 include("interweave.jl")
+include("structure.jl")
