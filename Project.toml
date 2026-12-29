@@ -19,7 +19,7 @@ PracticalEpiBayesStateDiagramsExt = "StateDiagramsSVG"
 [compat]
 AdvancedHMC = "0.8"
 Distributions = "0.25"
-StateDiagramsSVG = "0.3.1"
+StateDiagramsSVG = "0.3.2"
 julia = "1.10"
 
 [extras]
