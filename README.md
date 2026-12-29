@@ -24,4 +24,5 @@ With [StateDiagramsSVG.jl](https://github.com/EvoArt/StateDiagramsSVG.jl) loaded
 `visualize_model(model)` draws the epidemic behind a model, with the formula of
 each rate and of the observation model, the parameters they read, and their priors. The epidemic data must be one of
 the model's arguments. `visualize_model(model; parts = false)` draws the variables of the
-model instead.
+model instead. `formulas` and `labels` put equations of your own in place of the code; see
+the README of EpidemicTrajectories.

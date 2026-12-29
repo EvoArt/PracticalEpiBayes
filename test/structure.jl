@@ -73,5 +73,10 @@ end
     @test own.moves == [(:E, :I)] && own.lines[1] == "both, from R0, τ, ν"
     d = visualize_model(m)
     @test occursin("R0 ~ Gamma(2, 1)", svg(d)) && occursin("progression", svg(d))
+    s = svg(visualize_model(m; priors=false, formulas=(infection=raw"α + β ~ $\alpha+\beta$",),
+                            labels=(progression="onset",), cards=[(title="more", lines=["here"])]))
+    @test occursin(">α + β<", s) && occursin(">onset<", s) && occursin("here", s)
+    @test !occursin("Gamma(2, 1)", s) && !occursin("other parameters", s)
+    @test_throws "no part called" visualize_model(m; formulas=(nope="x",))
     @test occursin("TrajectoryLatent", svg(visualize_model(m; parts=false)))
 end
