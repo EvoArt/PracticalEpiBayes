@@ -24,6 +24,13 @@ end
     @addlogprob! ll(_s_tables(pars), data, X)
 end
 
+@model function _s_derived(data, ll)
+    τ0 ~ Gamma(2, 1)
+    τ := τ0 + 1
+    pars = (; τ=τ, α=[0.1, 0.1], β=0.1, ν=0.1, both=0.1, curve=[1.0])
+    @addlogprob! ll(pars, data)
+end
+
 @testset "model parts with priors" begin
     infection(m, d, i, t) = 1 - exp(-m.α[d.group[i]] - m.β)
     progression(m, d, i, t) = 1 - exp(-1 / m.τ)
@@ -56,6 +63,9 @@ end
     @test parts["other parameters"] == ["idle ~ Normal(0, 1)"]      # not X, nor `off`
     given = Dict(p.name => p.lines for p in model_parts(m, data; pars=(; α=[0.1, 0.1], β=0.1, τ=2.0, ν=0.1, both=0.1, curve=[1.0, 1.0, 1.0])))
     @test given["infection"][1] == "α = exp.(μ .+ z)" && "R0 ~ Gamma(2, 1)" in given["infection"]
+    # a derived value is written out, not `τ = τ`
+    derived = Dict(p.name => p.lines for p in model_parts(_s_derived(data, (p, d) -> 0.0), data))
+    @test derived["progression"] == ["τ = τ0 + 1", "τ0 ~ Gamma(2, 1)"]
     # a semi-Markov likelihood's step function
     slp(p, d, X, i, t) = X[t, i] == 2 ? -p.both : EpidemicTrajectories.default_step_logprob(p, d, X, i, t)
     semi = _s_epi(data, 5, 4, epidemic_loglik(data; step_logprob=slp), (; τ=Exponential(10.0)))

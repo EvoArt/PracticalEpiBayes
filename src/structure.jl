@@ -181,7 +181,7 @@ _is_trajectory(text) = occursin(r"\b(TrajectoryLatent|LatentBlock)\b", text)
 # An expression, or for a plain name the one it was assigned.
 function _written(x, sites)
     if x isa Symbol
-        given = [s.text for s in sites if s.name === x && s.kind === :assign]
+        given = [s.text for s in sites if s.name === x && s.kind in (:assign, :derived)]
         length(given) == 1 && return given[1]
     end
     PracticalBayes._source_text(x)
