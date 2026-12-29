@@ -4,7 +4,10 @@
 const EpiData = Union{EpidemicTrajectories.EpidemicData,EpidemicTrajectories.LatentHMMData}
 
 # Lets `visualize_model(model)` find the epidemic among the model's arguments.
-PracticalBayes.graph_component(data::EpiData) = data
+# PracticalBayes 0.1.0 does not have it.
+@static if isdefined(PracticalBayes, :graph_component)
+    PracticalBayes.graph_component(data::EpiData) = data
+end
 
 # Stands in for a likelihood among the arguments, and keeps the parameters it is called with.
 struct _Listener
