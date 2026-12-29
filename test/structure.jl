@@ -2,7 +2,12 @@
 
 using StateDiagramsSVG: visualize_model, svg
 
-_s_tables(p) = merge(p, (; both=p.β + p.ν))
+_s_curve(p, n; k=1) = [exp(p.ν * j / k) for j in 1:n]
+function _s_tables(p0)
+    p = merge(p0, (;))
+    r = p.β + p.ν
+    merge(p, (; both=r^2, curve=_s_curve(p, 3; k=2)))
+end
 @model function _s_epi(data, T, N, ll, priors)
     μ ~ Normal(0, 1)
     z ~ filldist(Normal(0, 1), 2)
@@ -22,7 +27,7 @@ end
 @testset "model parts with priors" begin
     infection(m, d, i, t) = 1 - exp(-m.α[d.group[i]] - m.β)
     progression(m, d, i, t) = 1 - exp(-1 / m.τ)
-    weight(m, d, X, i, t, s) = m.both
+    weight(m, d, X, i, t, s) = m.both * m.curve[1]
     spec = @transitions [:S, :E, :I] begin
         S -> E = infection
         E -> I = progression
@@ -43,9 +48,13 @@ end
     @test parts["progression"] == ["τ ~ Exponential(10.0)"]
     @test parts["starting state"] == ["ν ~ Beta(1, 9)"]
     # through a function of the model's own
-    @test parts["observation"] == ["both, from R0, τ, ν", "R0 ~ Gamma(2, 1)", "τ ~ Exponential(10.0)", "ν ~ Beta(1, 9)"]
+    formula = Dict(p.name => p.formula for p in model_parts(m, data))
+    @test formula["observation"] == ["weight = both * curve[1]", "r = β + ν", "both = r ^ 2",
+                                     "curve = _s_curve", "_s_curve = [exp((ν * j) / 2) for j in 1:3]"]
+    @test formula["progression"] == ["progression = 1 - exp(-1 / τ)"]
+    @test parts["observation"] == ["both, from R0, τ, ν", "R0 ~ Gamma(2, 1)", "τ ~ Exponential(10.0)", "ν ~ Beta(1, 9)", "curve, from ν"]
     @test parts["other parameters"] == ["idle ~ Normal(0, 1)"]      # not X, nor `off`
-    given = Dict(p.name => p.lines for p in model_parts(m, data; pars=(; α=[0.1, 0.1], β=0.1, τ=2.0, ν=0.1, both=0.1)))
+    given = Dict(p.name => p.lines for p in model_parts(m, data; pars=(; α=[0.1, 0.1], β=0.1, τ=2.0, ν=0.1, both=0.1, curve=[1.0, 1.0, 1.0])))
     @test given["infection"][1] == "α = exp.(μ .+ z)" && "R0 ~ Gamma(2, 1)" in given["infection"]
     # a semi-Markov likelihood's step function
     slp(p, d, X, i, t) = X[t, i] == 2 ? -p.both : EpidemicTrajectories.default_step_logprob(p, d, X, i, t)

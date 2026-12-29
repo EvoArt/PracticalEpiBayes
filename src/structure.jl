@@ -53,7 +53,7 @@ _nudge(x) = nothing
 """
     model_parts(model, data; pars=nothing) -> Vector{NamedTuple}
 
-[`EpidemicTrajectories.model_parts`](@ref) with the priors: a `(; name, moves, lines)` for
+[`EpidemicTrajectories.model_parts`](@ref) with the priors: a `(; name, moves, lines, formula)` for
 each part of the epidemic, one line for each parameter it reads, e.g. `"β ~ Exponential(1)"`.
 Parameters that no part reads directly, such as the mean of a group effect, come last, under
 "other parameters".
@@ -87,12 +87,80 @@ function EpidemicTrajectories.model_parts(model::PracticalBayes.Model, data::Epi
                isempty(from) ? string(name) : "$name, from $(join(from, ", "))"
         [head; [prior[n] for n in from]]
     end
-    parts = [(; p.name, p.moves, lines=unique(reduce(vcat, map(lines, p.reads); init=String[])))
+    made = _made(model, sites)
+    direct = Set(Symbol[collect(keys(prior)); collect(keys(fields))])
+    known = Set{Symbol}(keys(prior))
+    pars === nothing || union!(known, keys(pars))
+    formula(p) = [p.formula; reduce(vcat, [_made_formula(made, n, known, p.formula) for n in p.reads if !(n in direct)]; init=String[])]
+    parts = [(; p.name, p.moves, lines=unique(reduce(vcat, map(lines, p.reads); init=String[])), formula=formula(p))
              for p in EpidemicTrajectories.model_parts(data; pars, step_logprob=_model_step(model))]
     rest = [prior[n.id] for n in graph.nodes
             if haskey(prior, n.id) && !(n.id in used) && !_is_trajectory(n.detail)]
-    push!(parts, (; name="other parameters", moves=Tuple{Symbol,Symbol}[], lines=rest))
-    filter(p -> !isempty(p.lines), parts)
+    push!(parts, (; name="other parameters", moves=Tuple{Symbol,Symbol}[], lines=rest, formula=String[]))
+    filter(p -> !(isempty(p.lines) && isempty(p.formula)), parts)
+end
+
+# The parameters are often finished by a function of the user's, `pars = with_tables(p, dims)`.
+# What each such function assigns, as `x = ...` or `(; x = ...)`.
+function _made(model, sites)
+    out = Tuple{Any,EpidemicTrajectories._Def,Dict{Symbol,Any}}[]
+    seen = Set{Any}()
+    find(x) = nothing
+    function find(x::Expr)
+        if x.head == :call && x.args[1] isa Symbol
+            g = EpidemicTrajectories._lookup(model.f, x.args[1])
+            if g isa Function && !(g in seen) && !(parentmodule(g) in (PracticalBayes, @__MODULE__))
+                push!(seen, g)
+                def = EpidemicTrajectories._definition(g)
+                def === nothing || push!(out, (g, def, _assigned!(Dict{Symbol,Any}(), def.body)))
+            end
+        end
+        foreach(find, x.args)
+    end
+    foreach(s -> find(s.expr), sites)
+    out
+end
+_assigned!(out, x) = out
+function _assigned!(out, x::Expr)
+    x.head in (:(=), :kw) && x.args[1] isa Symbol && get!(out, x.args[1], x.args[2])
+    foreach(a -> _assigned!(out, a), x.args)
+    out
+end
+_merges(x) = x isa Expr && (x.head == :call && x.args[1] === :merge || any(_merges, x.args))
+
+# How `name` is made, with the local variables that takes and short functions it calls.
+function _made_formula(made, name, known, shown; most=24)
+    ET = EpidemicTrajectories
+    for (g, def, given) in made
+        haskey(given, name) || continue
+        holds = [def.args[1]; [k for (k, v) in given if _merges(v)]]
+        out, done, calls = String[], Set{Symbol}(), Any[]
+        function add(n)
+            n in done && return
+            push!(done, n)
+            c = ET._Tidy(g, [def.args; holds], holds; fields=known)
+            x = ET._tidy(given[n], c)
+            for d in sort!(collect(PracticalBayes._names(x)))
+                haskey(given, d) && !(d in known) && !(d in holds) && add(d)
+            end
+            text = ET._body_lines!(String[], x, string(n), "", true)
+            for (label, h, args) in c.calls
+                # an argument that is `nothing` with the switches as they are
+                args = map(a -> a isa Symbol && haskey(given, a) && !(a in holds) &&
+                                ET._tidy(given[a], ET._Tidy(g, def.args, Symbol[])) === :nothing ? :nothing : a, args)
+                body = ET._call_formula(label, h, args; skip=[l for l in Symbol.(first.(split.(shown, " = "))) if l !== label])
+                if 0 < length(body) <= most
+                    append!(calls, body)
+                else
+                    text = replace.(text, Regex("\\b$label\\b") => "$label(…)")
+                end
+            end
+            append!(out, text)
+        end
+        add(name)
+        return [out; calls]
+    end
+    String[]
 end
 
 # From the likelihoods among the arguments.

@@ -21,7 +21,7 @@ hand-written boilerplate currently shown in
 ## Drawing a model
 
 With [StateDiagramsSVG.jl](https://github.com/EvoArt/StateDiagramsSVG.jl) loaded,
-`visualize_model(model)` draws the epidemic behind a model, with the parameters each
-rate and the observation model read, and their priors. The epidemic data must be one of
+`visualize_model(model)` draws the epidemic behind a model, with the formula of
+each rate and of the observation model, the parameters they read, and their priors. The epidemic data must be one of
 the model's arguments. `visualize_model(model; parts = false)` draws the variables of the
 model instead.
